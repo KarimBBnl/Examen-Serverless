@@ -1,0 +1,128 @@
+service: plazas-urbanizacion-serverless
+frameworkVersion: '3.40.0'
+
+provider:
+  name: aws
+  runtime: nodejs22.x
+  region: ${env:AWS_REGION}
+  stage: ${env:TALLER_EQUIPO, 'dev'}
+  iam:
+    role: ${env:LAMBDA_ROLE_ARN}
+  httpApi:
+    payload: '2.0'
+    cors: true
+
+  environment:
+    TABLA_PLAZAS: { Ref: TablaPlazas }
+    TABLA_AVISOS: { Ref: TablaAvisos }
+    TABLA_MEDIDAS_CORRECTIVAS: { Ref: TablaMedidasCorrectivas }
+    TABLA_AVISO_MEDIDA: { Ref: TablaAvisoMedida }
+
+functions:
+  salud:
+    handler: src/salud/handler.handler
+    events:
+      - httpApi: { method: GET, path: /salud }
+
+  # PLAZAS
+  crearPlaza:
+    handler: src/plazas/crear-listar/handler.crearHandler
+    events:
+      - httpApi: { method: POST, path: /plazas }
+  listarPlazas:
+    handler: src/plazas/crear-listar/handler.listarHandler
+    events:
+      - httpApi: { method: GET, path: /plazas }
+
+  # AVISOS
+  #crearAvisoEnPlaza:
+  #  handler: src/avisos/crear-listar/handler.crearHandler
+  #  events:
+    #  - httpApi: { method: POST, path: /plazas/{plazaId}/avisos }
+  #listarAvisosDePlaza:
+  #  handler: src/avisos/crear-listar/handler.listarPorPlazaHandler
+  #  events:
+  #    - httpApi: { method: GET, path: /plazas/{plazaId}/avisos }
+  #modificarPrioridadAviso:
+  #  handler: src/avisos/modificar-prioridad/handler.handler
+  #  events:
+  #    - httpApi: { method: PATCH, path: /avisos/{avisoId} }
+
+  # MEDIDAS CORRECTIVAS
+  crearMedidaCorrectiva:
+    handler: src/medidas-correctivas/crear-listar/handler.crearHandler
+    events:
+      - httpApi: { method: POST, path: /medidas-correctivas }
+  listarMedidasCorrectivas:
+    handler: src/medidas-correctivas/crear-listar/handler.listarHandler
+    events:
+      - httpApi: { method: GET, path: /medidas-correctivas }
+
+  #04 AVISO_MEDIDA (N:M)
+ # asignarMedidaAAviso:
+  #  handler: src/aviso-medidas/asignar/handler.handler
+  #  events:
+  #    - httpApi: { method: POST, path: /avisos/{avisoId}/medidas }
+  #listarMedidasDeAviso:
+  #  handler: src/aviso-medidas/listar/handler.handler
+  #  events:
+  #    - httpApi: { method: GET, path: /avisos/{avisoId}/medidas }
+
+resources:
+  Resources:
+    TablaPlazas:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: PLAZAS_examen-ch27-20261203_${self:provider.stage}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - { AttributeName: ID, AttributeType: N }
+        KeySchema:
+          - { AttributeName: ID, KeyType: HASH }
+
+    TablaAvisos:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: AVISOS_examen-ch27-20261203_${self:provider.stage}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - { AttributeName: ID, AttributeType: N }
+          - { AttributeName: ID_PLAZA, AttributeType: N }
+        KeySchema:
+          - { AttributeName: ID, KeyType: HASH }
+        GlobalSecondaryIndexes:
+          - IndexName: PorPlaza
+            KeySchema:
+              - { AttributeName: ID_PLAZA, KeyType: HASH }
+              - { AttributeName: ID, KeyType: RANGE }
+            Projection:
+              ProjectionType: ALL
+
+    TablaMedidasCorrectivas:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: MEDIDAS_CORRECTIVAS_examen-ch27-20261203_${self:provider.stage}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - { AttributeName: ID, AttributeType: N }
+        KeySchema:
+          - { AttributeName: ID, KeyType: HASH }
+
+    TablaAvisoMedida:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: AVISO_MEDIDA_examen-ch27-20261203_${self:provider.stage}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - { AttributeName: ID_AVISO, AttributeType: N }
+          - { AttributeName: ID_MEDIDA, AttributeType: N }
+        KeySchema:
+          - { AttributeName: ID_AVISO, KeyType: HASH }
+          - { AttributeName: ID_MEDIDA, KeyType: RANGE }
+        GlobalSecondaryIndexes:
+          - IndexName: PorMedida
+            KeySchema:
+              - { AttributeName: ID_MEDIDA, KeyType: HASH }
+              - { AttributeName: ID_AVISO, KeyType: RANGE }
+            Projection:
+              ProjectionType: ALL
